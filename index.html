@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentHub — AI Agent Marketplace</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><rect width='36' height='36' rx='8' fill='%238B5CF6'/><text x='18' y='26' text-anchor='middle' fill='white' font-size='20' font-weight='700'>AH</text></svg>">
+
+    <!-- Firebase Compat SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --bg: #070b14;
+            --surface: #0f172a;
+            --card: rgba(255, 255, 255, 0.04);
+            --glass: rgba(15, 23, 42, 0.82);
+            --input: rgba(255, 255, 255, 0.06);
+            --border: rgba(255, 255, 255, 0.08);
+            --text: #f3f4f6;
+            --text2: #94a3b8;
+            --muted: #64748b;
+            --accent: #8b5cf6;
+            --accent2: #a78bfa;
+            --glow: rgba(139, 92, 246, 0.3);
+            --green: #22c55e;
+            --greenBg: rgba(34, 197, 94, 0.12);
+            --orange: #f59e0b;
+            --red: #ef4444;
+            --yellow: #facc15;
+            --yellowBg: rgba(250, 204, 21, 0.15);
+            --cyan: #06b6d4;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --radius: 14px;
+            --trans: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+            --font: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            --sidebar-w: 260px;
+            --topbar-h: 64px;
+        }
+        [data-theme="light"] {
+            --bg: #f8fafc;
+            --surface: #fff;
+            --card: #fff;
+            --glass: rgba(255, 255, 255, 0.88);
+            --input: #f1f5f9;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --text2: #475569;
+            --muted: #94a3b8;
+            --accent: #7c3aed;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        html { font-size:15px; scroll-behavior:smooth; }
+        body { font-family:var(--font); background:var(--bg); color:var(--text); min-height:100vh; transition:background var(--trans), color var(--trans); -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+        ::-webkit-scrollbar { width:5px; }
+        ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+        @keyframes fadeInUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+        @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
+        @keyframes shimmer { 0% { background-position:200% 0; } 100% { background-position:-200% 0; } }
+        @keyframes bounce { 0%,80%,100% { transform:scale(0); opacity:0.4; } 40% { transform:scale(1); opacity:1; } }
+        @keyframes springIn { 0% { transform:translateX(120%) scale(0.8); opacity:0; } 60% { transform:translateX(-5%) scale(1.05); } 100% { transform:translateX(0) scale(1); opacity:1; } }
+        @keyframes ripple { 0% { inset:-2px; opacity:0.7; } 100% { inset:-8px; opacity:0; } }
+        @keyframes fadeSlide { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes float { 0%,100% { transform:translate(0,0); } 50% { transform:translate(15px,15px); } }
+        @keyframes aurora { 0% { background-position:0% 50%; } 50% { background-position:100% 50%; } 100% { background-position:0% 50%; } }
+
+        .animate-fade-in-up { animation: fadeInUp 0.4s ease both; }
+        .badge-pending { background:var(--yellowBg); color:var(--yellow); animation: pulse 1.5s infinite; position:relative; }
+        .badge-pending::after { content:''; position:absolute; inset:-2px; border-radius:20px; border:2px solid var(--yellow); opacity:0; animation: ripple 1.2s infinite; }
+        .skeleton { background: linear-gradient(90deg, var(--input) 25%, rgba(255,255,255,0.03) 50%, var(--input) 75%); background-size:200% 100%; animation: shimmer 1.5s ease-in-out infinite; border-radius:8px; height:40px; width:200px; }
+        .loading-dots { display:flex; gap:6px; align-items:center; }
+        .loading-dots span { width:8px; height:8px; border-radius:50%; background:var(--accent); animation: bounce 1.4s infinite ease-in-out both; }
+        .loading-dots span:nth-child(1) { animation-delay:-0.32s; } .loading-dots span:nth-child(2) { animation-delay:-0.16s; }
+        .toast { position:fixed; top:20px; right:20px; z-index:300; padding:12px 20px; border-radius:8px; font-weight:600; box-shadow:var(--shadow); animation: springIn 0.4s cubic-bezier(0.175,0.885,0.32,1.275); display:flex; align-items:center; gap:8px; font-size:0.85rem; }
+        .toast-success { background:#065f46; color:#d1fae5; } .toast-success::before { content:'✅'; font-size:1.1em; }
+        .toast-error { background:#991b1b; color:#fecaca; } .toast-error::before { content:'❌'; font-size:1.1em; }
+        .stream-text { border-left:2px solid var(--accent); padding-left:10px; position:relative; font-family:'JetBrains Mono','Fira Code',monospace; font-size:0.85rem; line-height:1.7; }
+        .stream-text .cursor { display:inline-block; width:8px; height:16px; background:var(--accent); animation:blink 0.7s infinite; vertical-align:text-bottom; margin-left:1px; }
+
+        .sidebar { position:fixed; top:0; left:0; bottom:0; width:var(--sidebar-w); background:var(--surface); border-right:1px solid var(--border); z-index:100; display:flex; flex-direction:column; transition:transform 0.3s,box-shadow 0.3s; }
+        @media (max-width:1024px) { .sidebar { transform:translateX(-100%); } .sidebar.mobile-open { transform:translateX(0); box-shadow:10px 0 30px rgba(0,0,0,0.5); } }
+        .sidebar-brand { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; height:var(--topbar-h); border-bottom:1px solid var(--border); flex-shrink:0; }
+        .sidebar-brand .logo-area { display:flex; align-items:center; gap:10px; }
+        .sidebar-brand .logo { width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg, #8b5cf6, #06b6d4); display:flex; align-items:center; justify-content:center; font-size:19px; color:#fff; font-weight:700; flex-shrink:0; box-shadow:0 0 20px rgba(139,92,246,0.4); }
+        .sidebar-close-btn { display:none; background:none; border:none; color:var(--text2); font-size:1.5rem; cursor:pointer; }
+        @media (max-width:1024px) { .sidebar-close-btn { display:block; } }
+        .sidebar-nav { flex:1; padding:12px; display:flex; flex-direction:column; gap:4px; overflow-y:auto; }
+        .nav-item { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:8px; cursor:pointer; color:var(--text2); font-weight:500; white-space:nowrap; font-size:0.9rem; transition:all var(--trans); position:relative; }
+        .nav-item:hover { background:var(--input); color:var(--text); }
+        .nav-item.active { background:var(--accent); color:#fff; box-shadow:0 0 20px var(--glow); }
+        .main-area { margin-left:var(--sidebar-w); transition:margin-left 0.3s; min-height:100vh; display:flex; flex-direction:column; }
+        @media (max-width:1024px) { .main-area { margin-left:0!important; } }
+        .topbar { height:var(--topbar-h); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 24px; background:var(--glass); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); position:sticky; top:0; z-index:50; }
+        .content { flex:1; padding:24px; overflow-y:auto; position:relative; }
+        .content::before { content:''; position:absolute; top:-120px; left:-120px; width:500px; height:500px; background:radial-gradient(circle, rgba(139,92,246,0.12) 0%, transparent 70%); pointer-events:none; animation:float 8s ease-in-out infinite; }
+        .panel { display:none; animation:fadeSlide 0.3s; }
+        .panel.active { display:block; }
+        .card { background:var(--glass); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border:1px solid var(--border); border-radius:var(--radius); padding:20px; box-shadow:var(--shadow); transition:all 0.3s ease,transform 0.2s ease,box-shadow 0.3s ease; }
+        .card:hover { border-color:var(--accent); box-shadow:0 0 25px rgba(139,92,246,0.25),0 15px 35px rgba(0,0,0,0.5); transform:translateY(-2px); }
+        .card-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:16px; }
+        .stat-value { font-size:2rem; font-weight:800; letter-spacing:-0.02em; }
+        .btn { display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:8px; font-weight:600; cursor:pointer; border:none; font-family:var(--font); transition:all var(--trans); font-size:0.9rem; position:relative; overflow:hidden; }
+        .btn::after { content:''; position:absolute; inset:0; background:rgba(255,255,255,0.18); opacity:0; transition:opacity 0.3s; pointer-events:none; }
+        .btn:active::after { opacity:1; transition:0s; } .btn:active { transform:scale(0.97); }
+        .btn-primary { background:var(--accent); color:#fff; } .btn-primary:hover { background:var(--accent2); box-shadow:0 0 20px var(--glow); transform:translateY(-1px); }
+        .btn-outline { background:transparent; border:1px solid var(--border); color:var(--text); } .btn-outline:hover { border-color:var(--accent); color:var(--accent); }
+        .btn-danger { background:var(--red); color:#fff; }
+        .btn-sm { padding:6px 12px; font-size:0.8rem; }
+        .input-group { display:flex; flex-direction:column; gap:5px; margin-bottom:12px; }
+        .input-group label { font-weight:600; font-size:0.85rem; color:var(--text2); }
+        .input-group input,.input-group textarea,.input-group select { background:var(--input); border:1px solid var(--border); border-radius:8px; padding:10px 14px; color:var(--text); font-family:var(--font); outline:none; width:100%; transition:border var(--trans); }
+        .input-group input:focus,.input-group textarea:focus,.input-group select:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--glow); }
+        .badge { padding:4px 10px; border-radius:20px; font-size:0.75rem; font-weight:600; }
+        .badge-green { background:var(--greenBg); color:var(--green); }
+        .badge-purple { background:rgba(139,92,246,0.15); color:#a78bfa; }
+        .badge-orange { background:rgba(245,158,11,0.15); color:var(--orange); }
+        .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:200; display:flex; align-items:center; justify-content:center; }
+        .modal { background:var(--card); border-radius:16px; padding:24px; width:90%; max-width:500px; box-shadow:var(--shadow); animation:fadeInUp 0.2s ease; max-height:85vh; overflow-y:auto; border:1px solid var(--border); }
+        .mobile-menu-btn { display:none; width:34px; height:34px; border-radius:8px; border:1px solid var(--border); background:var(--card); cursor:pointer; font-size:1.2rem; align-items:center; justify-content:center; color:var(--text2); }
+        @media (max-width:1024px) { .mobile-menu-btn { display:flex!important; } }
+        .sidebar-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:99; }
+        @media (max-width:1024px) { .sidebar-overlay.show { display:block; } }
+        .avatar-preview { width:60px; height:60px; border-radius:50%; object-fit:cover; margin-bottom:12px; border:2px solid var(--accent); }
+        .file-upload-wrapper { position:relative; overflow:hidden; display:inline-block; }
+        .file-upload-wrapper input[type=file] { position:absolute; left:-9999px; }
+        .file-upload-trigger { display:flex; align-items:center; gap:6px; }
+        .selected-file-name { font-size:0.8rem; color:var(--text2); margin-left:8px; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .notif-bell { position:relative; cursor:pointer; font-size:1.2rem; margin-right:8px; }
+        .notif-badge { position:absolute; top:-4px; right:-8px; background:var(--red); color:#fff; border-radius:50%; padding:2px 5px; font-size:0.6rem; font-weight:700; display:none; animation:pulse 1.5s infinite; }
+        .admin-pending-badge { background:var(--red); color:#fff; border-radius:50%; padding:2px 6px; font-size:0.7rem; margin-left:4px; display:none; animation:pulse 1.5s infinite; }
+        .glow-border { position:relative; }
+        .glow-border::before { content:''; position:absolute; inset:-1px; border-radius:var(--radius); background:linear-gradient(135deg,var(--accent),var(--cyan),var(--accent)); z-index:-1; opacity:0; transition:opacity 0.3s; }
+        .glow-border:hover::before { opacity:1; }
+        .aurora-bg { background:linear-gradient(270deg,rgba(139,92,246,0.06),rgba(6,182,212,0.04),rgba(139,92,246,0.06)); background-size:400% 400%; animation:aurora 8s ease infinite; }
+    </style>
+</head>
+<body>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeMobileSidebar()"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+        <div class="logo-area"><div class="logo">AH</div><span style="font-weight:700;font-size:1.2rem;">AgentHub</span></div>
+        <button class="sidebar-close-btn" onclick="closeMobileSidebar()">×</button>
+    </div>
+    <nav class="sidebar-nav">
+        <div class="nav-item active" data-panel="dashboard" onclick="navigate('dashboard',this)"><span>📊</span> Dashboard</div>
+        <div class="nav-item" data-panel="marketplace" onclick="navigate('marketplace',this)"><span>🛒</span> Marketplace</div>
+        <div class="nav-item" data-panel="create" onclick="navigate('create',this)"><span>⚡</span> Create Agent</div>
+        <div class="nav-item" data-panel="run" onclick="navigate('run',this)"><span>▶️</span> Run Agent</div>
+        <div class="nav-item" data-panel="admin" id="adminNav" style="display:none;" onclick="navigate('admin',this)"><span>🛡️</span> Admin<span class="admin-pending-badge" id="adminPendingBadge">0</span></div>
+    </nav>
+    <div style="padding:12px;border-top:1px solid var(--border);"><div class="nav-item" onclick="confirmLogout()"><span>🚪</span> Logout</div></div>
+</aside>
+<div class="main-area">
+    <header class="topbar">
+        <div style="display:flex;align-items:center;gap:12px;"><button class="mobile-menu-btn" onclick="toggleMobileSidebar()">☰</button><h2 id="pageTitle" style="letter-spacing:-0.02em;">Dashboard</h2></div>
+        <div style="display:flex;align-items:center;gap:8px;">
+            <span class="notif-bell" onclick="showNotifications()" title="Notifications">🔔<span class="notif-badge" id="notifBadge">0</span></span>
+            <button class="btn btn-outline btn-sm" onclick="toggleTheme()" id="themeBtn">🌙</button>
+            <div id="userAvatar" onclick="openProfile()" style="width:36px;height:36px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;cursor:pointer;overflow:hidden;font-size:0.85rem;border:2px solid var(--accent);">?</div>
+        </div>
+    </header>
+    <div class="content" id="contentArea">
+        <div class="panel active aurora-bg" id="panel-dashboard" style="border-radius:var(--radius);padding:20px;">
+            <div class="card-grid" style="margin-bottom:24px;">
+                <div class="card glow-border"><div class="stat-value" id="statRuns">0</div><div style="color:var(--text2);">Total Runs</div></div>
+                <div class="card glow-border"><div class="stat-value" id="statAgents">0</div><div style="color:var(--text2);">Published Agents</div></div>
+                <div class="card glow-border"><div class="stat-value" id="statMyAgents">0</div><div style="color:var(--text2);">My Agents</div></div>
+                <div class="card glow-border"><div id="statApi">No keys</div><div style="color:var(--text2);">API Keys</div></div>
+            </div>
+            <div class="card" style="margin-bottom:16px;"><h3>🔑 API Keys (BYOK)</h3><div id="apikeysList"></div><button class="btn btn-primary" onclick="openApiKeyModal()">+ Add Key</button></div>
+            <div class="card"><h3>📋 Recent Usage</h3><div id="recentUsage"></div></div>
+        </div>
+        <div class="panel" id="panel-marketplace">
+            <div style="margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;"><input id="marketSearch" placeholder="Search agents..." oninput="renderMarketplace()" style="flex:1;min-width:200px;background:var(--input);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--text);"><div id="filterPills"></div></div>
+            <div class="card-grid" id="marketGrid"></div>
+        </div>
+        <div class="panel" id="panel-create">
+            <div class="card" style="max-width:750px;">
+                <h3>🛠️ Create Agent</h3>
+                <div style="display:flex;gap:12px;margin-top:12px;"><div class="input-group"><label>Name *</label><input id="agentName"></div><div class="input-group"><label>Category</label><select id="agentCat"><option value="">Select</option><option>Content</option><option>Code</option><option>Data</option><option>Creative</option><option>Business</option><option>Other</option></select></div></div>
+                <textarea id="agentDesc" placeholder="Description" rows="2" style="width:100%;margin-top:12px;background:var(--input);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--text);"></textarea>
+                <textarea id="agentPrompt" placeholder="System prompt (use {{variable}} for user inputs)" rows="4" style="width:100%;margin-top:12px;background:var(--input);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--text);"></textarea>
+                <div style="display:flex;gap:12px;margin-top:12px;"><div class="input-group"><label>Provider</label><select id="agentProvider" onchange="updateModelDropdown()"></select></div><div class="input-group"><label>Model</label><select id="agentModel"></select></div></div>
+                <div style="display:flex;gap:12px;margin-top:12px;"><div class="input-group"><label>Temperature <span id="tempVal">0.7</span></label><input type="range" id="agentTemp" min="0" max="2" step="0.1" value="0.7" oninput="document.getElementById('tempVal').textContent=this.value"></div><div class="input-group"><label>Max Tokens</label><input type="number" id="agentMaxTokens" value="1024" min="50" max="4096"></div></div>
+                <label id="publishedLabel" style="margin-top:12px;display:flex;align-items:center;gap:8px;font-weight:600;"><input type="checkbox" id="agentPublished" checked> Published</label>
+                <div style="display:flex;gap:10px;margin-top:12px;"><button class="btn btn-primary" onclick="saveAgent()">💾 Save Agent</button><button class="btn btn-outline" onclick="resetAgentForm()">🗑️ Reset</button></div>
+                <span id="agentEditId" style="display:none;"></span>
+            </div>
+            <div class="card" style="max-width:750px;margin-top:16px;"><h3>📝 My Agents</h3><div id="myAgents"></div></div>
+        </div>
+        <div class="panel" id="panel-run">
+            <div class="card" style="max-width:750px;">
+                <h3>▶️ Execute Agent</h3>
+                <div class="input-group"><label>Select Agent</label><select id="runAgent" onchange="onRunSelect()"><option value="">— Choose —</option></select></div>
+                <div id="runInputs" style="display:none;margin:12px 0;"></div>
+                <div class="input-group" id="additionalContextGroup" style="display:none;"><label>Additional Context (optional)</label><textarea id="additionalContext" rows="3" placeholder="Any extra instructions..."></textarea></div>
+                <button class="btn btn-primary" onclick="executeAgent()" id="execBtn">🚀 Run</button>
+                <div id="runLoading" style="display:none;margin-top:12px;"><div class="loading-dots"><span></span><span></span><span></span></div><span style="font-size:0.8rem;color:var(--text2);margin-left:8px;">AI processing...</span></div>
+                <div id="runOutput" style="display:none;margin-top:16px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;"><span>📤 Output</span><div><button class="btn btn-outline btn-sm" onclick="copyOutput()">📋 Copy</button><button class="btn btn-outline btn-sm" onclick="cancelExecution()" id="cancelBtn" style="display:none;">🛑 Cancel</button></div></div>
+                    <pre id="outputText" class="stream-text" style="background:var(--input);padding:16px;border-radius:8px;white-space:pre-wrap;max-height:350px;overflow-y:auto;margin-top:8px;"></pre>
+                    <div id="execStats" style="font-size:0.8rem;color:var(--text2);margin-top:8px;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="panel" id="panel-admin"><div class="card"><h3>Admin Dashboard</h3><div id="adminStats"></div></div></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="authModal" style="display:flex;">
+    <div class="modal" style="max-width:400px;">
+        <h3 id="authTitle">Welcome to AgentHub</h3>
+        <p style="color:var(--text2);margin-bottom:16px;">Sign in to manage AI agents with your own API keys</p>
+        <button class="btn btn-outline" onclick="signInWithGoogle()" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;margin-bottom:12px;">
+            <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg> Sign in with Google
+        </button>
+        <div style="display:flex;align-items:center;gap:10px;margin:10px 0;color:var(--text2);"><hr style="flex:1;border-color:var(--border);"><span>or</span><hr style="flex:1;border-color:var(--border);"></div>
+        <div id="authError" style="color:var(--red);font-size:0.8rem;margin-bottom:8px;display:none;"></div>
+        <div class="input-group"><label>Email</label><input type="email" id="authEmail" placeholder="you@example.com"></div>
+        <div class="input-group"><label>Password</label><input type="password" id="authPassword" placeholder="Enter password"></div>
+        <div class="input-group" id="authConfirmGroup" style="display:none;"><label>Confirm Password</label><input type="password" id="authConfirmPassword"></div>
+        <button class="btn btn-primary" onclick="handleEmailAuth()" style="width:100%;" id="authSubmitBtn">Sign In</button>
+        <p style="text-align:center;margin-top:12px;font-size:0.85rem;color:var(--text2);"><span id="authToggleText">Don't have an account?</span> <a href="#" onclick="toggleAuthMode()" style="color:var(--accent);text-decoration:none;">Sign Up</a></p>
+    </div>
+</div>
+
+<div class="modal-overlay" id="apiKeyModal" style="display:none;"><div class="modal"><h3>Add API Key</h3><div class="input-group"><label>Provider</label><select id="keyProvider"><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="gemini">Google Gemini</option><option value="deepseek">DeepSeek</option><option value="together">Together AI</option></select></div><div class="input-group"><label>API Key</label><input id="keyValue" placeholder="sk-..."></div><div style="display:flex;gap:10px;"><button class="btn btn-primary" onclick="saveApiKey()">Save</button><button class="btn btn-outline" onclick="closeApiKeyModal()">Cancel</button></div></div></div>
+<div class="modal-overlay" id="profileModal" style="display:none;"><div class="modal"><h3>👤 Profile</h3><div style="display:flex;flex-direction:column;align-items:center;margin-bottom:16px;"><img id="avatarPreview" class="avatar-preview" src="" alt="avatar" style="display:none;"><div class="file-upload-wrapper" style="margin-top:8px;"><input type="file" id="avatarFile" accept="image/*" onchange="previewAvatar()"><button class="btn btn-outline btn-sm file-upload-trigger" onclick="document.getElementById('avatarFile').click();">📷 Choose Photo</button><span class="selected-file-name" id="selectedFileName"></span></div><button class="btn btn-outline btn-sm" onclick="uploadAvatar()" style="margin-top:8px;">Upload Photo</button></div><div class="input-group"><label>Display Name</label><input id="profileName"></div><div class="input-group"><label>Email</label><input id="profileEmail"></div><div style="display:flex;gap:10px;margin-top:12px;"><button class="btn btn-primary" onclick="updateProfile()">Save</button><button class="btn btn-outline" onclick="closeProfile()">Close</button></div><hr style="border-color:var(--border);margin:16px 0;"><h4>Change Password</h4><div class="input-group"><label>Current Password</label><input type="password" id="currentPass"></div><div class="input-group"><label>New Password</label><input type="password" id="newPass"></div><button class="btn btn-primary" onclick="changePassword()">Update Password</button><div id="passError" style="color:var(--red);font-size:0.8rem;margin-top:4px;"></div></div></div>
+<div class="modal-overlay" id="rejectModal" style="display:none;"><div class="modal"><h4>Reject Agent</h4><textarea id="rejectReason" rows="3" placeholder="Reason for rejection..."></textarea><div style="display:flex;gap:10px;margin-top:12px;"><button class="btn btn-danger" onclick="confirmReject()">Reject</button><button class="btn btn-outline" onclick="closeRejectModal()">Cancel</button></div></div></div>
+<div class="modal-overlay" id="confirmModal" style="display:none;"><div class="modal"><h3 id="confirmTitle">Are you sure?</h3><p id="confirmMsg"></p><div style="display:flex;gap:10px;justify-content:flex-end;"><button class="btn btn-outline" onclick="closeConfirm()">Cancel</button><button class="btn btn-danger" id="confirmActionBtn">Confirm</button></div></div></div>
+<div id="toastContainer" style="position:fixed;top:20px;right:20px;z-index:300;display:flex;flex-direction:column;gap:8px;"></div>
+
+<script>
+    // ---------- FIREBASE CONFIG ----------
+    const firebaseConfig = {
+        apiKey: "AIzaSyCOMGBueEVfJk3Y1L7BXsZW6CWzY5rBK8o",
+        authDomain: "agenthub-685de.firebaseapp.com",
+        databaseURL: "https://agenthub-685de-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "agenthub-685de",
+        storageBucket: "agenthub-685de.firebasestorage.app",
+        messagingSenderId: "604804207720",
+        appId: "1:604804207720:web:72357641aa7317825a97dd"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const rtdb = firebase.database();
+
+    const IMGBB_API_KEY = '77fc3241b7ec74f3a68a13fdb54ce91a';
+
+    // ---------- GLOBAL STATE ----------
+    let currentUser = null, profile = null, agents = [], usage = [], apiKeys = [];
+    let activePanel = 'dashboard', isLogin = true, editAgentId = null;
+    let abortCtrl = null, draftTimer = null, rejectTarget = null;
+    let unsubs = {}; // hold Firestore unsubscribe functions
+
+    const $ = id => document.getElementById(id);
+    const q = s => document.querySelector(s);
+    const qa = s => document.querySelectorAll(s);
+    const toast = (msg, type='success') => {
+        const d = document.createElement('div'); d.className = `toast toast-${type}`; d.textContent = msg;
+        $('toastContainer').appendChild(d); setTimeout(() => d.remove(), 3000);
+    };
+    const now = () => firebase.firestore.FieldValue.serverTimestamp();
+
+    function maskKey(key) {
+        if (!key || key.length < 8) return key || '—';
+        return key.slice(0,4) + '•'.repeat(Math.min(key.length-8,16)) + key.slice(-4);
+    }
+
+    // ---------- AUTH ----------
+    auth.onAuthStateChanged(async user => {
+        if (user) {
+            currentUser = user;
+            $('authModal').style.display = 'none';
+            // user profile in Firestore
+            const userRef = db.collection('users').doc(user.uid);
+            const userDoc = await userRef.get();
+            if (!userDoc.exists) {
+                const newProfile = {
+                    email: user.email,
+                    displayName: user.displayName || user.email.split('@')[0],
+                    photoURL: user.photoURL || null,
+                    role: 'user',
+                    totalRuns: 0,
+                    suspended: false,
+                    createdAt: now()
+                };
+                await userRef.set(newProfile);
+                profile = { id: user.uid, ...newProfile };
+            } else {
+                profile = { id: user.uid, ...userDoc.data() };
+                // update photoURL if changed
+                if (user.photoURL && user.photoURL !== userDoc.data().photoURL) {
+                    await userRef.update({ photoURL: user.photoURL });
+                    profile.photoURL = user.photoURL;
+                }
+            }
+            // realtime listeners
+            setupListeners();
+            refreshUI();
+            startDrafts();
+            if (Notification.permission === 'default') Notification.requestPermission();
+            // presence
+            rtdb.ref(`presence/${user.uid}`).set({ online:true, lastSeen:firebase.database.ServerValue.TIMESTAMP, email:user.email });
+            rtdb.ref(`presence/${user.uid}`).onDisconnect().update({ online:false });
+        } else {
+            currentUser = null; profile = null; agents = []; usage = []; apiKeys = [];
+            cleanupListeners();
+            if (draftTimer) clearInterval(draftTimer);
+            $('authModal').style.display = 'flex';
+            $('userAvatar').innerHTML = '?';
+            $('adminNav').style.display = 'none';
+        }
+    });
+
+    async function signInWithGoogle() {
+        try {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: 'select_account' });
+            await auth.signInWithPopup(provider);
+        } catch (e) {
+            if (e.code !== 'auth/popup-closed-by-user') toast('Google sign-in failed', 'error');
+        }
+    }
+
+    function toggleAuthMode() {
+        isLogin = !isLogin;
+        $('authTitle').textContent = isLogin ? 'Welcome to AgentHub' : 'Create Account';
+        $('authSubmitBtn').textContent = isLogin ? 'Sign In' : 'Sign Up';
+        $('authToggleText').textContent = isLogin ? "Don't have an account?" : 'Already have an account?';
+        $('authConfirmGroup').style.display = isLogin ? 'none' : 'flex';
+        $('authError').style.display = 'none';
+    }
+
+    async function handleEmailAuth() {
+        const email = ($('authEmail').value||'').trim().toLowerCase();
+        const pw = $('authPassword').value;
+        $('authError').style.display = 'none';
+        if (!email || !pw) { $('authError').textContent='Fill all fields'; $('authError').style.display='block'; return; }
+        try {
+            if (isLogin) {
+                await auth.signInWithEmailAndPassword(email, pw);
+            } else {
+                if (pw !== ($('authConfirmPassword').value||'')) { $('authError').textContent='Passwords mismatch'; $('authError').style.display='block'; return; }
+                await auth.createUserWithEmailAndPassword(email, pw);
+            }
+        } catch (e) { $('authError').textContent = e.message; $('authError').style.display='block'; }
+    }
+
+    async function resetPassword() {
+        const email = ($('authEmail').value||'').trim();
+        if (!email) return toast('Enter email','error');
+        try { await auth.sendPasswordResetEmail(email); toast('Reset email sent'); } catch(e) { toast(e.message,'error'); }
+    }
+
+    function confirmLogout() {
+        showConfirm('Sign out?','You will be logged out.', async () => {
+            if (draftTimer) clearInterval(draftTimer);
+            cleanupListeners();
+            await auth.signOut();
+            toast('Logged out.');
+        });
+    }
+
+    // ---------- FIRESTORE LISTENERS ----------
+    function setupListeners() {
+        if (!currentUser) return;
+        // API Keys
+        unsubs.keys = db.collection('apiKeys').where('userId','==',currentUser.uid)
+            .onSnapshot(snap => {
+                apiKeys = snap.docs.map(d => ({id:d.id, ...d.data()}));
+                updateApiKeyUI();
+                updateProviderDropdown();
+                updateModelDropdown();
+            });
+        // Agents
+        unsubs.agents = db.collection('agents').orderBy('createdAt','desc')
+            .onSnapshot(snap => {
+                const all = snap.docs.map(d => ({id:d.id, ...d.data()}));
+                // Admin sees all, others see published + own drafts
+                if (profile?.role === 'admin') agents = all;
+                else agents = all.filter(a => a.published || a.creatorId === currentUser.uid);
+                // notifications check
+                all.forEach(a => {
+                    const prev = prevPublishedMap[a.id];
+                    if (prev === false && a.published && a.creatorId === currentUser.uid && Notification.permission === 'granted') {
+                        new Notification('Agent Approved! ✅', { body: `"${a.name}" is live on the marketplace.`, icon:'/favicon.ico' });
+                    }
+                    prevPublishedMap[a.id] = a.published;
+                });
+                refreshLists();
+            }, err => { console.error('agents listener', err); });
+        // Usage
+        unsubs.usage = db.collection('usage').where('userId','==',currentUser.uid)
+            .orderBy('timestamp','desc').limit(20)
+            .onSnapshot(snap => {
+                usage = snap.docs.map(d => ({id:d.id, ...d.data()}));
+                renderDashboard();
+            });
+        // Notifications (unread count)
+        unsubs.notifs = db.collection('users').doc(currentUser.uid).collection('notifications')
+            .where('read','==',false)
+            .onSnapshot(snap => {
+                const count = snap.size;
+                const badge = $('notifBadge');
+                badge.textContent = count || '0';
+                badge.style.display = count ? 'inline-block' : 'none';
+            });
+    }
+
+    function cleanupListeners() {
+        Object.values(unsubs).forEach(unsub => unsub && unsub());
+        unsubs = {};
+    }
+
+    let prevPublishedMap = {};
+
+    function refreshUI() {
+        if (!currentUser) return;
+        $('userAvatar').innerHTML = profile?.photoURL ? `<img src="${profile.photoURL}" style="width:100%;height:100%;object-fit:cover;">` : (currentUser.email||'?').charAt(0).toUpperCase();
+        $('adminNav').style.display = profile?.role === 'admin' ? 'flex' : 'none';
+        $('publishedLabel').style.display = profile?.role === 'admin' ? 'flex' : 'none';
+        if (profile?.role !== 'admin') $('agentPublished').checked = false;
+        renderDashboard(); renderMarketplace(); renderMyAgents(); populateRunSelect(); updateProviderDropdown(); updateAdminBadge();
+    }
+
+    function refreshLists() {
+        renderMarketplace();
+        renderMyAgents();
+        populateRunSelect();
+        if (activePanel === 'admin') renderAdmin();
+        if (activePanel === 'dashboard') renderDashboard();
+        updateAdminBadge();
+    }
+
+    // ========== RENDERING ==========
+    function renderDashboard() {
+        if (!profile) return;
+        $('statRuns').textContent = profile.totalRuns || 0;
+        $('statAgents').textContent = agents.filter(a=>a.published).length;
+        $('statMyAgents').textContent = agents.filter(a=>a.creatorId === currentUser?.uid).length;
+        updateApiKeyUI();
+        const recent = usage.slice(0,5).map(u => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);"><span>${u.agentName||'Unknown'}</span><span class="badge badge-green">${u.status||'completed'}</span></div>`).join('');
+        $('recentUsage').innerHTML = recent || '<div style="color:var(--text2);">No usage yet</div>';
+    }
+
+    function updateApiKeyUI() {
+        const list = $('apikeysList');
+        if (!apiKeys.length) {
+            list.innerHTML = '<div style="color:var(--text2);">No API keys added yet.</div>';
+            $('statApi').innerHTML = '<span style="color:var(--orange);">No keys</span>';
+            return;
+        }
+        list.innerHTML = apiKeys.map(k => `<div style="display:flex;justify-content:space-between;padding:6px 0;"><span>${k.provider.toUpperCase()}</span><span class="badge badge-green">Valid</span><span style="font-family:monospace;color:var(--text2);">${maskKey(k.key)}</span><button class="btn btn-outline btn-sm" onclick="deleteApiKey('${k.id}')">🗑️</button></div>`).join('');
+        $('statApi').innerHTML = `<span class="badge badge-green">${apiKeys.length} connected</span>`;
+    }
+
+    // ========== API KEYS CRUD ==========
+    function openApiKeyModal() { $('apiKeyModal').style.display='flex'; }
+    function closeApiKeyModal() { $('apiKeyModal').style.display='none'; }
+
+    async function saveApiKey() {
+        const provider = $('keyProvider').value;
+        const key = $('keyValue').value.trim();
+        if (!key) return toast('Enter API key','error');
+        const existing = apiKeys.find(k => k.provider === provider);
+        try {
+            if (existing) {
+                await db.collection('apiKeys').doc(existing.id).update({ key, isValid:true, updatedAt:now() });
+                toast('API key updated');
+            } else {
+                await db.collection('apiKeys').add({ userId:currentUser.uid, provider, key, isValid:true, createdAt:now() });
+                toast('API key added');
+            }
+            $('apiKeyModal').style.display='none';
+            $('keyValue').value='';
+        } catch(e) { toast('Save failed: '+e.message,'error'); }
+    }
+
+    function deleteApiKey(id) {
+        db.collection('apiKeys').doc(id).delete();
+        toast('Key removed');
+    }
+
+    // ========== PROVIDER MODELS ==========
+    const PROVIDER_MODELS = {
+        openai: ["gpt-4o","gpt-4.1","gpt-4-turbo","gpt-3.5-turbo"],
+        anthropic: ["claude-3-opus","claude-3.5-sonnet","claude-3-haiku"],
+        gemini: ["gemini-1.5-pro","gemini-1.5-flash","gemini-1.0-pro"],
+        groq: ["llama3-70b-8192","mixtral-8x7b-32768","gemma-7b-it"],
+        openrouter: ["openai/gpt-4o","anthropic/claude-3.5-sonnet","google/gemini-pro-1.5","meta-llama/llama-3-70b-instruct"],
+        deepseek: ["deepseek-chat","deepseek-coder"],
+        together: ["mistralai/Mixtral-8x7B-Instruct-v0.1","meta-llama/Llama-3-70b-chat-hf","google/gemma-7b-it"]
+    };
+    async function fetchProviderModels(provider, apiKey) { /* ... same as earlier ... */ }
+    function updateProviderDropdown() {
+        const sel = $('agentProvider');
+        sel.innerHTML = '<option value="">— Select provider —</option>';
+        [...new Set(apiKeys.filter(k => k.isValid!==false).map(k => k.provider))].forEach(p => {
+            const o = document.createElement('option'); o.value = p;
+            o.textContent = p.charAt(0).toUpperCase() + p.slice(1);
+            sel.appendChild(o);
+        });
+        updateModelDropdown();
+    }
+    function updateModelDropdown() {
+        const p = $('agentProvider').value, sel = $('agentModel');
+        sel.innerHTML = '';
+        if (!p) return;
+        (PROVIDER_MODELS[p]||[]).forEach(m => sel.add(new Option(m,m)));
+    }
+
+    // ========== AGENT CRUD ==========
+    function resetAgentForm() {
+        ['agentName','agentDesc','agentPrompt'].forEach(id => $(id).value = '');
+        $('agentCat').value=''; $('agentProvider').value=''; $('agentModel').innerHTML='';
+        $('agentTemp').value=0.7; $('agentMaxTokens').value=1024;
+        $('agentPublished').checked = profile?.role === 'admin';
+        editAgentId = null; $('tempVal').textContent='0.7';
+    }
+
+    async function saveAgent() {
+        const name = ($('agentName').value||'').trim(), cat = $('agentCat').value;
+        const desc = ($('agentDesc').value||'').trim(), prompt = ($('agentPrompt').value||'').trim();
+        const provider = $('agentProvider').value, model = $('agentModel').value;
+        const temp = parseFloat($('agentTemp').value), maxT = parseInt($('agentMaxTokens').value);
+        const published = profile?.role === 'admin' ? $('agentPublished').checked : false;
+        if (!name || !provider || !model || !prompt) return toast('Fill all required fields','error');
+
+        const data = {
+            name, category:cat, description:desc, prompt, provider, model,
+            temperature:temp, maxTokens:maxT, published,
+            creatorId: currentUser.uid, creatorEmail: currentUser.email,
+            updatedAt: now(),
+            statusHistory: firebase.firestore.FieldValue.arrayUnion({
+                status: published ? 'published' : 'submitted',
+                timestamp: new Date().toISOString(),
+                by: currentUser.email
+            })
+        };
+
+        try {
+            if (editAgentId) {
+                await db.collection('agents').doc(editAgentId).update(data);
+                toast('Agent updated');
+            } else {
+                data.createdAt = now();
+                data.runCount = 0;
+                data.rejected = false;
+                await db.collection('agents').add(data);
+                toast(published ? 'Agent created & published' : 'Agent submitted for review (pending)');
+            }
+            resetAgentForm();
+        } catch(e) { toast('Save error: '+e.message,'error'); }
+    }
+
+    function editAgent(id) {
+        const a = agents.find(x => x.id === id);
+        if (!a || (a.creatorId !== currentUser?.uid && profile?.role !== 'admin')) return;
+        editAgentId = id;
+        $('agentName').value = a.name; $('agentCat').value = a.category||'';
+        $('agentDesc').value = a.description||''; $('agentPrompt').value = a.prompt;
+        $('agentProvider').value = a.provider;
+        updateModelDropdown();
+        setTimeout(() => { $('agentModel').value = a.model; }, 100);
+        $('agentTemp').value = a.temperature; $('agentMaxTokens').value = a.maxTokens;
+        $('agentPublished').checked = a.published;
+        $('tempVal').textContent = a.temperature;
+        navigate('create');
+    }
+
+    function deleteAgent(id) {
+        showConfirm('Delete agent?','Permanent.', async () => {
+            await db.collection('agents').doc(id).delete();
+            toast('Agent deleted');
+        });
+    }
+
+    async function resubmitAgent(id) {
+        await db.collection('agents').doc(id).update({
+            rejected: false, published: false,
+            statusHistory: firebase.firestore.FieldValue.arrayUnion({
+                status: 'resubmitted', timestamp: new Date().toISOString(), by: currentUser.email
+            })
+        });
+        toast('Agent re-submitted');
+    }
+
+    function renderMyAgents() {
+        const my = agents.filter(a => a.creatorId === currentUser?.uid);
+        $('myAgents').innerHTML = my.length ? my.map(a => {
+            const badge = a.published ? 'badge-green' : (a.rejected ? 'badge-orange' : 'badge-pending');
+            const label = a.published ? 'Published' : (a.rejected ? 'Rejected' : 'Pending');
+            return `<div class="card animate-fade-in-up" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+                <div><strong>${a.name}</strong> <span class="badge badge-purple">${a.provider}</span> <span class="badge ${badge}">${label}</span></div>
+                <div style="display:flex;gap:6px;">
+                    <button class="btn btn-outline btn-sm" onclick="editAgent('${a.id}')">✏️</button>
+                    ${a.rejected ? `<button class="btn btn-outline btn-sm" onclick="resubmitAgent('${a.id}')">🔄</button>` : ''}
+                    <button class="btn btn-danger btn-sm" onclick="deleteAgent('${a.id}')">🗑️</button>
+                </div>
+            </div>`;
+        }).join('') : '<div style="color:var(--text2);">No agents yet.</div>';
+    }
+
+    // ========== FAVORITES ==========
+    async function toggleFavorite(agentId) {
+        const ref = db.collection('users').doc(currentUser.uid).collection('favorites').doc(agentId);
+        const doc = await ref.get();
+        if (doc.exists) { await ref.delete(); toast('Removed from favourites'); }
+        else { await ref.set({ addedAt: now() }); toast('Favourited'); }
+        renderMarketplace();
+    }
+
+    // ========== MARKETPLACE ==========
+    function renderMarketplace() {
+        const s = ($('marketSearch')?.value || '').toLowerCase();
+        const ac = q('.filter-pill.active')?.dataset.cat || 'all';
+        let f = agents.filter(a => a.published);
+        if (ac !== 'all') f = f.filter(a => a.category === ac);
+        if (s) f = f.filter(a => a.name.toLowerCase().includes(s) || a.description?.toLowerCase().includes(s));
+        $('marketGrid').innerHTML = f.length ? f.map(a => {
+            return `<div class="card glow-border animate-fade-in-up" style="display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;">
+                    <h4>${a.name}</h4>
+                    <span class="badge badge-purple">${a.provider}</span>
+                </div>
+                <p style="color:var(--text2);">${a.description?.slice(0,80)||''}</p>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button class="btn btn-primary btn-sm" onclick="selectAgentToRun('${a.id}')">▶ Run</button>
+                    <button class="btn btn-outline btn-sm" onclick="toggleFavorite('${a.id}')">⭐</button>
+                </div>
+            </div>`;
+        }).join('') : '<div style="grid-column:1/-1;text-align:center;color:var(--text2);padding:40px;">No agents found.</div>';
+        const cats = ['all', ...new Set(agents.filter(a => a.published).map(a => a.category))];
+        $('filterPills').innerHTML = cats.map(c => `<button class="btn btn-outline btn-sm filter-pill${ac===c?' active':''}" data-cat="${c}" onclick="setCatFilter('${c}',this)">${c==='all'?'All':c}</button>`).join('');
+    }
+
+    function setCatFilter(c, el) {
+        qa('.filter-pill').forEach(p => p.classList.remove('active'));
+        el.classList.add('active');
+        renderMarketplace();
+    }
+
+    // ========== RUN AGENT ==========
+    function populateRunSelect() {
+        $('runAgent').innerHTML = '<option value="">— Choose —</option>' + agents.filter(a => a.published).map(a => `<option value="${a.id}">${a.name} (${a.provider})</option>`).join('');
+    }
+
+    function selectAgentToRun(id) { $('runAgent').value = id; onRunSelect(); navigate('run'); }
+
+    function onRunSelect() {
+        const id = $('runAgent').value;
+        if (!id) { $('runInputs').style.display='none'; $('additionalContextGroup').style.display='none'; return; }
+        const a = agents.find(x => x.id === id);
+        if (!a) return;
+        $('runInputs').style.display='block';
+        $('additionalContextGroup').style.display='block';
+        const vars = [...a.prompt.matchAll(/\{\{(.+?)\}\}/g)].map(m => m[1].trim());
+        $('runInputs').innerHTML = vars.map(v => `<div class="input-group"><label>${v}</label><input class="run-input" data-var="${v}"></div>`).join('') || '<div>No input variables needed.</div>';
+        $('additionalContext').value = '';
+    }
+
+    async function executeAgent() {
+        if (profile?.suspended) return toast('Account suspended','error');
+        const aId = $('runAgent').value, a = agents.find(x => x.id === aId);
+        if (!a) return toast('Select agent','error');
+        const vars = {}; qa('.run-input').forEach(el => vars[el.dataset.var] = el.value.trim());
+        let prompt = a.prompt;
+        Object.entries(vars).forEach(([k,v]) => prompt = prompt.replace(new RegExp(`\\{\\{\\s*${k}\\s*\\}\\}`,'gi'), v||''));
+        const ac = $('additionalContext').value.trim(); if (ac) prompt += '\n\n[Additional Context]\n' + ac;
+        const ak = apiKeys.find(k => k.provider === a.provider && k.isValid !== false);
+        if (!ak) return toast(`No valid ${a.provider} API key`,'error');
+
+        $('runOutput').style.display='block'; $('outputText').innerHTML = '<span class="cursor"></span>'; $('execStats').textContent = '';
+        $('runLoading').style.display='flex'; $('execBtn').disabled=true; $('cancelBtn').style.display='inline-block';
+        abortCtrl = new AbortController();
+        const t0 = Date.now();
+
+        try {
+            let ep, hd, bd;
+            switch (a.provider) {
+                case 'openai': ep='https://api.openai.com/v1/chat/completions'; hd={'Content-Type':'application/json','Authorization':`Bearer ${ak.key}`}; bd=JSON.stringify({model:a.model,messages:[{role:'system',content:prompt}],temperature:a.temperature,max_tokens:a.maxTokens,stream:true}); break;
+                case 'groq': ep='https://api.groq.com/openai/v1/chat/completions'; hd={'Content-Type':'application/json','Authorization':`Bearer ${ak.key}`}; bd=JSON.stringify({model:a.model,messages:[{role:'system',content:prompt}],temperature:a.temperature,max_tokens:a.maxTokens,stream:true}); break;
+                case 'openrouter': ep='https://openrouter.ai/api/v1/chat/completions'; hd={'Content-Type':'application/json','Authorization':`Bearer ${ak.key}`}; bd=JSON.stringify({model:a.model,messages:[{role:'system',content:prompt}],temperature:a.temperature,max_tokens:a.maxTokens,stream:true}); break;
+                case 'anthropic': ep='https://api.anthropic.com/v1/messages'; hd={'Content-Type':'application/json','x-api-key':ak.key,'anthropic-version':'2023-06-01'}; bd=JSON.stringify({model:a.model,max_tokens:a.maxTokens,temperature:a.temperature,system:prompt,messages:[{role:'user',content:prompt}],stream:true}); break;
+                case 'gemini': ep=`https://generativelanguage.googleapis.com/v1beta/models/${a.model}:streamGenerateContent?key=${ak.key}`; hd={'Content-Type':'application/json'}; bd=JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:a.temperature,maxOutputTokens:a.maxTokens}}); break;
+                case 'deepseek': ep='https://api.deepseek.com/v1/chat/completions'; hd={'Content-Type':'application/json','Authorization':`Bearer ${ak.key}`}; bd=JSON.stringify({model:a.model,messages:[{role:'system',content:prompt}],temperature:a.temperature,max_tokens:a.maxTokens,stream:true}); break;
+                case 'together': ep='https://api.together.xyz/v1/chat/completions'; hd={'Content-Type':'application/json','Authorization':`Bearer ${ak.key}`}; bd=JSON.stringify({model:a.model,messages:[{role:'system',content:prompt}],temperature:a.temperature,max_tokens:a.maxTokens,stream:true}); break;
+                default: throw new Error('Unsupported provider');
+            }
+            const res = await fetch(ep, { method:'POST', headers:hd, body:bd, signal:abortCtrl.signal });
+            if (!res.ok) throw new Error(`API error ${res.status}`);
+            const reader = res.body.getReader(), decoder = new TextDecoder();
+            let full = '';
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                const chunk = decoder.decode(value);
+                const lines = chunk.split('\n').filter(l => l.startsWith('data: '));
+                for (const line of lines) {
+                    const d = line.slice(6).trim();
+                    if (d === '[DONE]') break;
+                    try { const tk = JSON.parse(d).choices?.[0]?.delta?.content || ''; full += tk; $('outputText').textContent = full; } catch(e){}
+                }
+            }
+            $('execStats').textContent = `Latency: ${Date.now()-t0}ms | Model: ${a.model}`;
+            await db.collection('usage').add({ userId:currentUser.uid, agentId:a.id, agentName:a.name, prompt, output:full, model:a.model, tokensInput:prompt.length, tokensOutput:full.length, latencyMs:Date.now()-t0, status:'completed', timestamp:now() });
+            await db.collection('agents').doc(a.id).update({ runCount: firebase.firestore.FieldValue.increment(1) });
+            await db.collection('users').doc(currentUser.uid).update({ totalRuns: firebase.firestore.FieldValue.increment(1) });
+        } catch(e) {
+            if (e.name !== 'AbortError') { $('outputText').textContent = `Error: ${e.message}`; toast('Execution failed','error'); }
+        } finally {
+            $('runLoading').style.display='none'; $('execBtn').disabled=false; $('cancelBtn').style.display='none'; abortCtrl=null;
+        }
+    }
+
+    function cancelExecution() { if (abortCtrl) abortCtrl.abort(); }
+    function copyOutput() { navigator.clipboard.writeText($('outputText').textContent); toast('Copied!'); }
+
+    // ========== DRAFTS AUTO‑SAVE ==========
+    function startDrafts() {
+        if (draftTimer) clearInterval(draftTimer);
+        draftTimer = setInterval(async () => {
+            if (activePanel !== 'create' || !currentUser) return;
+            const draftData = {
+                name: ($('agentName').value||'').trim(),
+                description: ($('agentDesc').value||'').trim(),
+                prompt: ($('agentPrompt').value||'').trim(),
+                provider: $('agentProvider').value,
+                model: $('agentModel').value,
+                temperature: parseFloat($('agentTemp').value),
+                maxTokens: parseInt($('agentMaxTokens').value),
+                category: $('agentCat').value,
+                updatedAt: now()
+            };
+            try {
+                await db.collection('users').doc(currentUser.uid).collection('drafts').doc('current').set(draftData);
+            } catch(e) {}
+        }, 15000);
+    }
+
+    // ========== NOTIFICATIONS ==========
+    function showNotifications() {
+        toast('Notifications feature is active. Check your dashboard for updates.');
+    }
+
+    // ========== PROFILE & AVATAR ==========
+    function openProfile() {
+        if (!profile) return;
+        $('profileName').value = profile.displayName || '';
+        $('profileEmail').value = currentUser.email;
+        if (profile.photoURL) { $('avatarPreview').src = profile.photoURL; $('avatarPreview').style.display='block'; }
+        else $('avatarPreview').style.display='none';
+        $('selectedFileName').textContent = '';
+        $('profileModal').style.display='flex';
+    }
+    function closeProfile() { $('profileModal').style.display='none'; }
+    function previewAvatar() {
+        const f = $('avatarFile').files[0];
+        if (f) {
+            const reader = new FileReader();
+            reader.onload = e => { $('avatarPreview').src = e.target.result; $('avatarPreview').style.display='block'; };
+            reader.readAsDataURL(f);
+            $('selectedFileName').textContent = f.name;
+        } else $('selectedFileName').textContent = '';
+    }
+    async function uploadAvatar() {
+        const file = $('avatarFile').files[0];
+        if (!file) return toast('Select an image','error');
+        const fd = new FormData(); fd.append('image', file);
+        try {
+            const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { method:'POST', body:fd });
+            const data = await res.json();
+            if (data.success) {
+                await db.collection('users').doc(currentUser.uid).update({ photoURL: data.data.url });
+                profile.photoURL = data.data.url;
+                toast('Avatar uploaded!');
+                refreshUI();
+                closeProfile();
+            } else toast('Upload failed','error');
+        } catch(e) { toast('Upload error','error'); }
+    }
+    async function updateProfile() {
+        const name = ($('profileName').value||'').trim();
+        const newEmail = ($('profileEmail').value||'').trim();
+        if (newEmail !== currentUser.email) {
+            // Re-auth required
+            const pass = prompt('Enter your current password to change email:');
+            if (!pass) return;
+            const credential = firebase.auth.EmailAuthProvider.credential(currentUser.email, pass);
+            try {
+                await currentUser.reauthenticateWithCredential(credential);
+                await currentUser.updateEmail(newEmail);
+            } catch(e) { return toast(e.message,'error'); }
+        }
+        await db.collection('users').doc(currentUser.uid).update({ displayName: name });
+        toast('Profile updated');
+        closeProfile();
+        refreshUI();
+    }
+    async function changePassword() {
+        const curr = $('currentPass').value, newP = $('newPass').value;
+        if (!curr || !newP) { $('passError').textContent = 'Fill both fields'; return; }
+        try {
+            const credential = firebase.auth.EmailAuthProvider.credential(currentUser.email, curr);
+            await currentUser.reauthenticateWithCredential(credential);
+            await currentUser.updatePassword(newP);
+            toast('Password changed!');
+            $('currentPass').value = $('newPass').value = '';
+        } catch(e) { $('passError').textContent = e.message; }
+    }
+
+    // ========== ADMIN ==========
+    function renderAdmin() {
+        if (!profile || profile.role !== 'admin') { $('panel-admin').innerHTML = '<div class="card">Access Denied</div>'; return; }
+        db.collection('users').get().then(snap => {
+            const users = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+            let html = `<h4>Users (${users.length})</h4><table style="width:100%"><tr><th>Email</th><th>Role</th><th>Runs</th><th>Suspended</th><th>Action</th></tr>`;
+            users.forEach(u => {
+                html += `<tr><td>${u.email}</td><td>${u.role||'user'}</td><td>${u.totalRuns||0}</td><td>${u.suspended?'Yes':'No'}</td><td><button class="btn btn-sm ${u.suspended?'btn-outline':'btn-danger'}" onclick="toggleSuspend('${u.id}',${!u.suspended})">${u.suspended?'Unsuspend':'Suspend'}</button></td></tr>`;
+            });
+            html += '</table>';
+
+            const pending = agents.filter(a => !a.published && !a.rejected);
+            const published = agents.filter(a => a.published);
+
+            html += `<h4 style="margin-top:20px;">⏳ Pending Agents (${pending.length})</h4>`;
+            if (pending.length) {
+                pending.forEach(a => {
+                    html += `<div style="margin:8px 0;display:flex;justify-content:space-between;align-items:center;" class="animate-fade-in-up">
+                        <span><strong>${a.name}</strong> by ${a.creatorEmail||'Unknown'}</span>
+                        <div style="display:flex;gap:6px;">
+                            <button class="btn btn-sm btn-primary" onclick="approveAgent('${a.id}')">✅ Accept</button>
+                            <button class="btn btn-sm btn-danger" onclick="openRejectModal('${a.id}')">❌ Reject</button>
+                            <button class="btn btn-sm btn-outline" onclick="editAgent('${a.id}')">✏️</button>
+                        </div>
+                    </div>`;
+                });
+            } else html += '<div style="color:var(--text2);">No pending agents.</div>';
+
+            html += `<h4 style="margin-top:20px;">📢 Published Agents (${published.length})</h4>`;
+            if (published.length) {
+                published.forEach(a => html += `<div style="margin:8px 0;display:flex;justify-content:space-between;align-items:center;" class="animate-fade-in-up"><span><strong>${a.name}</strong> by ${a.creatorEmail||'Unknown'}</span><button class="btn btn-sm btn-outline" onclick="unpublishAgent('${a.id}')">Unpublish</button></div>`);
+            } else html += '<div style="color:var(--text2);">No published agents.</div>';
+
+            $('adminStats').innerHTML = html;
+        });
+    }
+
+    async function approveAgent(id) {
+        const a = agents.find(x => x.id === id);
+        await db.collection('agents').doc(id).update({
+            published: true, rejected: false,
+            statusHistory: firebase.firestore.FieldValue.arrayUnion({ status:'published', timestamp:new Date().toISOString(), by:currentUser.email })
+        });
+        if (a) {
+            await db.collection('users').doc(a.creatorId).collection('notifications').add({
+                message: `Agent "${a.name}" approved! ✅`, read:false, agentId:id, type:'agent_approved', timestamp:now()
+            });
+        }
+        toast('Agent approved & published');
+    }
+
+    async function unpublishAgent(id) {
+        await db.collection('agents').doc(id).update({ published: false });
+        toast('Agent unpublished');
+    }
+
+    function openRejectModal(id) { rejectTarget = id; $('rejectReason').value=''; $('rejectModal').style.display='flex'; }
+    function closeRejectModal() { rejectTarget = null; $('rejectModal').style.display='none'; }
+
+    async function confirmReject() {
+        const reason = $('rejectReason').value.trim() || 'No reason provided';
+        const a = agents.find(x => x.id === rejectTarget);
+        await db.collection('agents').doc(rejectTarget).update({
+            published: false, rejected: true, rejectionReason: reason,
+            statusHistory: firebase.firestore.FieldValue.arrayUnion({ status:'rejected', timestamp:new Date().toISOString(), by:currentUser.email, note:reason })
+        });
+        if (a) {
+            await db.collection('users').doc(a.creatorId).collection('notifications').add({
+                message: `Agent "${a.name}" rejected: ${reason}`, read:false, agentId: rejectTarget, type:'agent_rejected', timestamp:now()
+            });
+        }
+        toast('Agent rejected'); closeRejectModal();
+    }
+
+    async function toggleSuspend(uid, suspend) {
+        await db.collection('users').doc(uid).update({ suspended: suspend });
+        toast(suspend?'Suspended':'Activated');
+        renderAdmin();
+    }
+
+    function updateAdminBadge() {
+        const badge = $('adminPendingBadge');
+        if (!badge) return;
+        const count = agents.filter(a => !a.published && !a.rejected).length;
+        badge.textContent = count;
+        badge.style.display = count ? 'inline-block' : 'none';
+    }
+
+    // ========== NAVIGATION ==========
+    function navigate(panel, el) {
+        activePanel = panel;
+        qa('.panel').forEach(p => p.classList.remove('active'));
+        const p = $('panel-' + panel); if (p) p.classList.add('active');
+        qa('.nav-item').forEach(n => n.classList.remove('active'));
+        if (el) el.classList.add('active');
+        else { const f = q(`.nav-item[data-panel="${panel}"]`); if (f) f.classList.add('active'); }
+        $('pageTitle').textContent = { dashboard:'Dashboard', marketplace:'Marketplace', create:'Create Agent', run:'Run Agent', admin:'Admin Panel' }[panel] || 'AgentHub';
+        if (panel === 'marketplace') renderMarketplace();
+        if (panel === 'run') populateRunSelect();
+        if (panel === 'admin') renderAdmin();
+        closeMobileSidebar();
+    }
+
+    function toggleTheme() {
+        const cur = document.documentElement.getAttribute('data-theme'), nxt = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', nxt);
+        $('themeBtn').textContent = nxt === 'dark' ? '☀️' : '🌙';
+        localStorage.setItem('agenthub_theme', nxt);
+    }
+
+    function toggleMobileSidebar() {
+        const s = $('sidebar');
+        if (s.classList.contains('mobile-open')) closeMobileSidebar();
+        else { s.classList.add('mobile-open'); $('sidebarOverlay').classList.add('show'); }
+    }
+    function closeMobileSidebar() { $('sidebar').classList.remove('mobile-open'); $('sidebarOverlay').classList.remove('show'); }
+
+    function showConfirm(t,m,a) {
+        $('confirmTitle').textContent = t; $('confirmMsg').textContent = m;
+        $('confirmActionBtn').onclick = () => { a(); closeConfirm(); };
+        $('confirmModal').style.display = 'flex';
+    }
+    function closeConfirm() { $('confirmModal').style.display = 'none'; }
+
+    document.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && activePanel === 'run') { e.preventDefault(); executeAgent(); }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const theme = localStorage.getItem('agenthub_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        $('themeBtn').textContent = theme === 'dark' ? '☀️' : '🌙';
+    });
+</script>
+</body>
+</html>
